@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service Agreement Generator</title>
+<!-- pdfmake builds the finished PDF; pdf.js reads an uploaded contract. Both run in the browser. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/vfs_fonts.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --navy:#1f3864;--navy-soft:#2b4a80;--gold:#c9a54a;--paper:#faf9f6;
+    --ink:#26292e;--slate:#5a6472;--hair:#e4e1d8;--field:#fff;
+    --danger:#9a3b2f;--ok:#2f6b46;--tint:#f2f5fb;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 22px 60px;}
+  header.masthead{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+    border-bottom:1px solid var(--hair);padding-bottom:16px;margin-bottom:22px;}
+  header.masthead .mark{font-family:Georgia,"Times New Roman",serif;font-size:26px;font-weight:600;color:var(--navy);}
+  header.masthead .mark .bar{display:inline-block;width:34px;height:4px;background:var(--gold);
+    vertical-align:middle;margin:0 4px 5px 2px;border-radius:2px;}
+  header.masthead .sub{color:var(--slate);font-size:13.5px;}
+  .grid{display:grid;grid-template-columns:1fr 420px;gap:28px;align-items:start;}
+  @media (max-width:900px){.grid{grid-template-columns:1fr;}}
+
+  fieldset{border:1px solid var(--hair);border-radius:10px;margin:0 0 18px;padding:16px 18px 18px;background:#fff;}
+  fieldset.start{border-color:var(--navy-soft);background:linear-gradient(180deg,#fff,#f7f9fd);}
+  fieldset[disabled]{opacity:.5;}
+  legend{font-weight:600;color:var(--navy);padding:0 8px;font-size:14px;display:flex;align-items:center;gap:8px;}
+  legend::before{content:"";width:14px;height:3px;background:var(--gold);border-radius:2px;}
+  label{display:block;font-weight:600;font-size:13px;color:var(--slate);margin:12px 0 5px;}
+  label:first-of-type{margin-top:2px;}
+  input[type=text],textarea{width:100%;border:1px solid var(--hair);border-radius:7px;background:var(--field);
+    padding:9px 11px;font:14px/1.45 inherit;color:var(--ink);}
+  textarea{resize:vertical;min-height:76px;}
+  input[type=text]:focus,textarea:focus{outline:none;border-color:var(--navy-soft);box-shadow:0 0 0 3px rgba(43,74,128,.14);}
+  input:disabled,textarea:disabled{background:#f4f3ef;color:#9a9a94;}
+  .hint{font-size:12px;color:var(--slate);margin:4px 0 0;font-weight:400;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media (max-width:520px){.row2{grid-template-columns:1fr;}}
+  .tokentag{font-family:ui-monospace,Menlo,Consolas,monospace;background:#eef1f7;color:var(--navy);border-radius:4px;padding:1px 5px;font-size:12px;}
+
+  .drop{border:1.5px dashed var(--navy-soft);border-radius:9px;background:#fff;padding:16px;text-align:center;cursor:pointer;display:block;}
+  .drop:hover{background:var(--tint);}
+  .drop strong{color:var(--navy);}
+  .drop input{display:none;}
+  .drop .sm{font-size:12.5px;color:var(--slate);margin-top:4px;}
+
+  .seg{display:inline-flex;border:1px solid var(--navy-soft);border-radius:8px;overflow:hidden;margin-top:4px;}
+  .seg label{margin:0;cursor:pointer;padding:9px 14px;font-size:13px;font-weight:600;color:var(--navy);background:#fff;}
+  .seg label + label{border-left:1px solid var(--hair);}
+  .seg input{position:absolute;opacity:0;pointer-events:none;}
+  .seg label.on{background:var(--navy);color:#fff;}
+
+  .panel{position:sticky;top:20px;border:1px solid var(--hair);border-radius:10px;background:#fff;padding:18px;}
+  .panel h2{margin:0 0 4px;font-size:16px;color:var(--navy);}
+  .panel p.small{margin:0 0 14px;font-size:13px;color:var(--slate);}
+  .btnrow{display:flex;flex-direction:column;gap:10px;}
+  button{font:600 14px inherit;border-radius:8px;padding:11px 14px;cursor:pointer;border:1px solid transparent;transition:filter .12s,background .12s;}
+  button:focus-visible{outline:3px solid rgba(43,74,128,.35);outline-offset:2px;}
+  .primary{background:var(--navy);color:#fff;}.primary:hover{filter:brightness(1.12);}
+  .ghost{background:#fff;color:var(--navy);border-color:var(--navy-soft);}.ghost:hover{background:var(--tint);}
+  .link{background:transparent;color:var(--slate);border-color:var(--hair);}.link:hover{background:#f6f5f1;}
+  .status{margin-top:12px;font-size:13px;min-height:18px;}
+  .status.err{color:var(--danger);}.status.ok{color:var(--ok);}.status.busy{color:var(--navy);}
+  .preview{margin-top:16px;border:1px solid var(--hair);border-radius:8px;overflow:hidden;background:#f1efe9;height:430px;display:none;}
+  .preview iframe{width:100%;height:100%;border:0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="mark">Service Agreement<span class="bar"></span>Generator</div>
+    <div class="sub">Upload a contract to auto-fill, review, and download a clean PDF.</div>
+  </header>
+
+  <div class="grid">
+    <form id="form" novalidate>
+      <fieldset class="start">
+        <legend>Start here</legend>
+        <label class="drop" id="drop">
+          <strong>Upload an existing contract (PDF)</strong>
+          <div class="sm">We'll read it and fill in everything below. Or skip this and edit the template by hand.</div>
+          <input type="file" id="contractFile" accept="application/pdf">
+        </label>
+        <div id="uploadStatus" class="status"></div>
+
+        <label style="margin-top:16px;">Contract type</label>
+        <div class="seg" id="seg">
+          <label id="segStd" class="on"><input type="radio" name="ctype" value="standard" checked>Standard (blank facility)</label>
+          <label id="segFac"><input type="radio" name="ctype" value="facility">Specific facility</label>
+        </div>
+        <p class="hint">Standard leaves Facility Name &amp; Address blank for any facility to sign. Specific keeps the facility's name and address filled in.</p>
+      </fieldset>
+
+      <fieldset id="facSet" disabled>
+        <legend>Facility details</legend>
+        <p class="hint" style="margin-top:0">Used only for a specific-facility contract.</p>
+        <label for="facName">Facility name</label>
+        <input type="text" id="facName" placeholder="e.g. Jacob Nelson's Assisted Living">
+        <label for="facAddr">Facility address</label>
+        <textarea id="facAddr" style="min-height:60px" placeholder="123 Main St&#10;City, State Zip"></textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>Organization</legend>
+        <label for="org">Organization name</label>
+        <input type="text" id="org" value="" placeholder="Enter organization name">
+        <p class="hint">Typing <span class="tokentag">{ORG}</span> in any box below inserts this name automatically.</p>
+        <div class="row2">
+          <div>
+            <label for="fax">Fax number (under the title)</label>
+            <input type="text" id="fax" value="" placeholder="***-***-****">
+          </div>
+          <div>
+            <label for="logo">Logo (optional — auto-pulled from an uploaded contract)</label>
+            <input type="file" id="logo" accept="image/png,image/jpeg" style="border:1px solid var(--hair);border-radius:7px;padding:7px;width:100%;">
+            <img id="logoThumb" alt="Current logo" style="display:none;margin-top:8px;max-height:46px;border:1px solid var(--hair);border-radius:6px;padding:3px;background:#fff;">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Page 1 — intro &amp; facility fields</legend>
+        <label for="intro">Intro paragraph</label>
+        <textarea id="intro">Hospitals and Rehabilitation Centers have been able to reduce hospital readmissions and improve patient outcomes with the help of My Senior Care Finder's Discharge and Placement Technology Platform. We are quickly becoming the partner of choice for many healthcare providers for placement and home care services. Please provide us with the most current contact information so that we can contact you when we have a referral.</textarea>
+        <label for="fields">Facility field labels (one per line — blank for handwriting)</label>
+        <textarea id="fields" style="min-height:150px">Facility Name:
+Facility Address:
+Name:
+Title:
+Phone:
+Mobile:
+Fax:
+Email:
+State License:</textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>Page 2 — general terms</legend>
+        <label for="h2">Section heading</label>
+        <input type="text" id="h2" value="The Parties Agree to the Following General Terms">
+        <label for="intro2">Section intro (optional)</label>
+        <textarea id="intro2">Either party may terminate this referral agreement at any time by giving the other party 5 days prior written notice. Upon termination by either party, all outstanding referral fees to {ORG} at that time will be due in full within 5 business days.</textarea>
+        <label for="bul2">Bullet points (one per line)</label>
+        <textarea id="bul2" style="min-height:230px">Facility agrees to pay late charges to {ORG} at the monthly rate of $200 per month on unpaid balances.
+All referrals made to the Facility are subject to payment for services if the client is placed within 365 days of {ORG} receiving the client referral.
+Any fees (legal or small claims court) associated with a case will be the responsibility of the Facility.
+The Agreement will remain in full force unless mutually amended and will bind all future communications with the same Facility ownership, heirs, successors/assignees, or agents of both parties to its provisions.
+Placement of advertisements and referrals for the Facility are at the sole discretion of {ORG}.
+{ORG} may conduct follow-up inquiries with its referred clients to confirm charges and to gather feedback about their experience with the Facility's services.
+If referred Client leaves the Facility for another Facility or needs any private care-giving services, the Facility agrees that {ORG} retains the right for all said referrals or placements.
+If the Client requires third-party in-home care in addition to that provided by the Facility, {ORG} reserves the right to provide that care at the direction of the Client.
+{ORG} may assign this Agreement freely, in whole or in part.
+The Facility may not, without the written consent of {ORG}, assign, subcontract, or delegate its obligations under this Agreement.
+The Facility agrees to indemnify and to hold {ORG} harmless against any claims, demands, or lawsuits (including attorney fees) resulting from, but not limited to, claims for alleged breach of Agreement or negligence asserted by the Facility or the individual(s) responsible for the client's care.
+Facility agrees to pay {ORG} the agreed upon fee upon client placement in the respective Facility if the Client has accessed any information regarding the Facility by way of the My Senior Care Finder website at www.myseniorcarefinder.com.</textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>Page 3 — in-network fees</legend>
+        <label for="h3">Section heading</label>
+        <input type="text" id="h3" value="In-Network Standard Service Agreement">
+        <label for="bul3">Bullet points (one per line)</label>
+        <textarea id="bul3" style="min-height:120px">Fee for placement is determined by the terms of the signed agreement. Facility will issue an invoice for 100% of first month's Board and Care cost as soon as that cost has been established. Payment of 100% will be due after 30 days of client move in date.
+Fee for placement into an Independent Living Facility is 100% and is due within 30 days of client move in date.
+When Medicaid is paying for any portion of the client's board and care upon the move in date there is no charge or fee for the services provided by {ORG}.</textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>Page 4 — respite / hospice</legend>
+        <label for="h4">Section heading</label>
+        <input type="text" id="h4" value="Respite/Hospice Referral Fee and Exceptions">
+        <label for="bul4">Bullet points (one per line)</label>
+        <textarea id="bul4" style="min-height:130px">A Respite/Hospice stay is defined as any stay that terminates for any reason within 30 days of move in (including death).
+The Respite/Hospice fee will be 30% of Board and Care. If the care stay exceeds 30 days the fee reverts back to the agreed upon rate of 100% of the permanent stay.
+Payment of 100% will be due at 30 days of client move in date.
+If a client moves in and the stay is terminated, for any reason, within the first 7 days, NO FEE will be charged.</textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>Page 5 — signatures</legend>
+        <label for="sig">Signature lines (one per line — a blank rule is added after each)</label>
+        <textarea id="sig" style="min-height:150px">{ORG} Representative:
+{ORG} Signature:
+Facility Name:
+Name (authorized individual):
+Authorized Signature:
+Date:</textarea>
+      </fieldset>
+    </form>
+
+    <div>
+      <div class="panel">
+        <h2>Your contract</h2>
+        <p class="small">Everything runs in your browser — nothing is uploaded or stored.</p>
+        <div class="btnrow">
+          <button type="button" id="download" class="primary">Download PDF</button>
+          <button type="button" id="open" class="ghost">Open in new tab</button>
+          <button type="button" id="previewBtn" class="link">Show preview</button>
+        </div>
+        <div id="status" class="status"></div>
+        <div class="preview" id="previewBox"><iframe id="previewFrame" title="PDF preview"></iframe></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var NAVY="#1f3864",GOLD="#c9a54a",HAIR="#cccccc",FILL="#f7f7f7",GREY="#808080";
+  var logoDataUrl=null;
+  var KNOWN_LABELS=["Facility Name","Facility Address","Name","Title","Phone","Mobile","Fax","Email","Rate","State License"];
+
+  function $(id){return document.getElementById(id);}
+  function val(id){return $(id).value;}
+  function setVal(id,v){$(id).value=v;}
+  function lines(t){return t.split("\n").map(function(s){return s.trim();}).filter(function(s){return s.length;});}
+  function setStatus(m,k){var e=$("status");e.textContent=m||"";e.className="status"+(k?(" "+k):"");}
+  function setUpload(m,k){var e=$("uploadStatus");e.textContent=m||"";e.className="status"+(k?(" "+k):"");}
+  function pdfReady(){return typeof pdfMake!=="undefined"&&pdfMake.createPdf;}
+  function sub(t){var o=val("org").trim();return String(t).split("{ORG}").join(o);}
+  function ctype(){var r=document.querySelector('input[name="ctype"]:checked');return r?r.value:"standard";}
+
+  function refreshToggle(){
+    var fac=ctype()==="facility";
+    $("segStd").classList.toggle("on",!fac);
+    $("segFac").classList.toggle("on",fac);
+    $("facSet").disabled=!fac;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="ctype"]'),function(r){
+    r.addEventListener("change",refreshToggle);
+  });
+  refreshToggle();
+
+  function showLogoThumb(url){
+    var t=$("logoThumb");
+    if(url){t.src=url;t.style.display="block";}else{t.removeAttribute("src");t.style.display="none";}
+  }
+  $("logo").addEventListener("change",function(e){
+    var f=e.target.files&&e.target.files[0];if(!f){logoDataUrl=null;showLogoThumb(null);return;}
+    var r=new FileReader();
+    r.onload=function(){logoDataUrl=r.result;showLogoThumb(logoDataUrl);};
+    r.onerror=function(){logoDataUrl=null;showLogoThumb(null);};
+    r.readAsDataURL(f);
+  });
+
+  /* ----- pull the embedded logo out of an uploaded PDF ----- */
+  function imgToDataUrl(img){
+    if(!img||!img.width||!img.height)return null;
+    var c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+    var ctx=c.getContext("2d");if(!ctx)return null;
+    try{
+      if(img.bitmap){ctx.drawImage(img.bitmap,0,0);}
+      else if(img.data){
+        var w=img.width,h=img.height,src=img.data,id=ctx.createImageData(w,h),dst=id.data;
+        if(img.kind===3||src.length===w*h*4){dst.set(src.length>w*h*4?src.subarray(0,w*h*4):src);}
+        else if(img.kind===2||src.length===w*h*3){for(var i=0,j=0;i<w*h*3;i+=3,j+=4){dst[j]=src[i];dst[j+1]=src[i+1];dst[j+2]=src[i+2];dst[j+3]=255;}}
+        else if(img.kind===1||src.length===w*h){for(var p=0,q=0;p<w*h;p++,q+=4){dst[q]=dst[q+1]=dst[q+2]=src[p];dst[q+3]=255;}}
+        else return null;
+        ctx.putImageData(id,0,0);
+      } else return null;
+      return c.toDataURL("image/png");
+    }catch(e){return null;}
+  }
+  function extractLogoFromPdf(pdf){
+    return pdf.getPage(1).then(function(page){
+      return page.getOperatorList().then(function(ops){
+        var OPS=pdfjsLib.OPS,cands=[];
+        for(var i=0;i<ops.fnArray.length;i++){
+          var fn=ops.fnArray[i];
+          if(fn===OPS.paintImageXObject||fn===OPS.paintImageXObjectRepeat)cands.push(ops.argsArray[i][0]);
+        }
+        if(!cands.length)return null;
+        var getters=cands.map(function(name){
+          return new Promise(function(resolve){
+            var done=false;
+            try{page.objs.get(name,function(o){if(!done){done=true;resolve(o);}});}
+            catch(e){resolve(null);return;}
+            setTimeout(function(){if(!done){done=true;resolve(null);}},4000);
+          });
+        });
+        return Promise.all(getters).then(function(imgs){
+          var best=null,area=0;
+          imgs.forEach(function(im){if(im&&im.width>=8&&im.height>=8){var a=im.width*im.height;if(a>area){area=a;best=im;}}});
+          return best?imgToDataUrl(best):null;
+        });
+      });
+    }).catch(function(){return null;});
+  }
+
+  /* ===== PDF PARSING (pdf.js) — validated against real contracts ===== */
+  if(typeof pdfjsLib!=="undefined"){
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+  function itemsToLines(items){
+    var rows={};
+    items.forEach(function(it){
+      if(!it.str||!it.str.trim())return;
+      var y=Math.round(it.transform[5]),key=null;
+      for(var k in rows){ if(Math.abs(Number(k)-y)<=3){key=k;break;} }
+      if(key===null)key=String(y);
+      (rows[key]=rows[key]||[]).push({x:it.transform[4],s:it.str});
+    });
+    return Object.keys(rows).map(Number).sort(function(a,b){return b-a;}).map(function(y){
+      var parts=rows[String(y)];parts.sort(function(a,b){return a.x-b.x;});
+      return {y:y,x:Math.round(parts[0].x),text:parts.map(function(o){return o.s;}).join("").replace(/\s+/g," ").trim()};
+    }).filter(function(o){return o.text;});
+  }
+  function cleanVal(v){return (v||"").replace(/pending input/ig,"").trim();}
+  function groupByGap(objs){
+    if(!objs.length)return[];
+    var gaps=[];for(var i=1;i<objs.length;i++){var g=objs[i-1].y-objs[i].y;if(g>0)gaps.push(g);}
+    var base=gaps.length?Math.min.apply(null,gaps):999,thr=base*1.35,out=[],cur=null;
+    for(var j=0;j<objs.length;j++){
+      var nb=j===0||(objs[j-1].y-objs[j].y)>thr;
+      if(nb){if(cur!==null)out.push(cur.trim());cur=objs[j].text;}else{cur+=" "+objs[j].text;}
+    }
+    if(cur!==null)out.push(cur.trim());
+    return out.filter(Boolean);
+  }
+  function parse(pageLines){
+    var raw=[];pageLines.forEach(function(pl){raw=raw.concat(pl);});
+    var fax="";for(var i=0;i<raw.length;i++){var m=raw[i].text.match(/Fax:\s*([+\d][\d().\-\s]{6,})/);if(m){fax=m[1].trim();break;}}
+    var objs=raw.filter(function(o){return o.text!=="Service Agreement"&&!/^Fax:\s*/.test(o.text)&&!/^Page \d+ of \d+$/i.test(o.text);});
+    var L=objs.map(function(o){return o.text;});
+    var idxOf=function(f){return L.findIndex(function(t){return t.toLowerCase().indexOf(f.toLowerCase())>=0;});};
+    var iParties=idxOf("parties agree"),iInNet=idxOf("in-network"),iRespite=idxOf("respite"),iSign=idxOf("signatures");
+    var isLabel=function(t){return KNOWN_LABELS.some(function(k){return new RegExp("^"+k+"\\s*:","i").test(t);});};
+
+    var iIntro=L.findIndex(function(t){return /^Hospitals/i.test(t);}),intro="";
+    if(iIntro>=0){var b=[];for(var a=iIntro;a<L.length;a++){if(isLabel(L[a]))break;b.push(L[a]);}intro=b.join(" ").replace(/\s+/g," ").trim();}
+
+    var fields=[],facName="",facAddr="",be=iParties>=0?iParties:L.length;
+    for(var f=0;f<be;f++){
+      var t=L[f],km=KNOWN_LABELS.find(function(k){return new RegExp("^"+k+"\\s*:","i").test(t);});
+      if(km){
+        var v=cleanVal(t.replace(new RegExp("^"+km+"\\s*:","i"),"").trim());
+        if(/facility address/i.test(km)){var nx=L[f+1];if(nx&&!isLabel(nx)&&!/parties agree/i.test(nx))v=(v?v+"\n":"")+cleanVal(nx);}
+        fields.push({label:km+":",value:v});
+        if(/facility name/i.test(km))facName=v;
+        if(/facility address/i.test(km))facAddr=v;
+      }
+    }
+
+    var org="";
+    if(iSign>=0){for(var s=iSign;s<L.length;s++){var mm=L[s].match(/^(.+?)\s+Representative:/i);if(mm){org=mm[1].trim();break;}}}
+    if(!org){var mf=raw.map(function(o){return o.text;}).join(" ").match(/referral fees to (.+?) at that time/i);if(mf)org=mf[1].trim();}
+    var tok=function(x){return org?x.split(org).join("{ORG}"):x;};
+
+    function secObjs(p,q){if(p<0)return[];var end=q<0?objs.length:q;return objs.slice(p+1,end);}
+    var h2=iParties>=0?L[iParties]:"",s1=secObjs(iParties,iInNet>=0?iInNet:(iRespite>=0?iRespite:iSign)),intro2="",bul2=[];
+    if(s1.length){
+      var headX=iParties>=0?objs[iParties].x:36,bulletX=Math.max.apply(null,s1.map(function(o){return o.x;}));
+      var iObjs=[],bObjs=[],seen=false;
+      s1.forEach(function(o){var deep=o.x>=bulletX-2||o.x>headX+12;if(deep)seen=true;if(seen)bObjs.push(o);else iObjs.push(o);});
+      intro2=iObjs.map(function(o){return o.text;}).join(" ").replace(/\s+/g," ").trim();
+      bul2=groupByGap(bObjs);
+    }
+    var h3=iInNet>=0?L[iInNet]:"",bul3=groupByGap(secObjs(iInNet,iRespite>=0?iRespite:iSign));
+    var h4=iRespite>=0?L[iRespite]:"",bul4=groupByGap(secObjs(iRespite,iSign));
+
+    var sig=[],sn={};
+    if(iSign>=0){for(var g=iSign+1;g<L.length;g++){var sm=L[g].match(/^(.+?:)/);if(sm){var lab=tok(sm[1].trim());if(!sn[lab]){sn[lab]=1;sig.push(lab);}}}}
+
+    return {org:org,fax:fax,intro:intro,fields:fields,facName:cleanVal(facName),facAddr:cleanVal(facAddr),
+      h2:h2,intro2:tok(intro2),bul2:bul2.map(tok),h3:h3,bul3:bul3.map(tok),h4:h4,bul4:bul4.map(tok),sig:sig};
+  }
+  function applyParse(r){
+    if(r.org)setVal("org",r.org);
+    if(r.fax)setVal("fax",r.fax);
+    if(r.intro)setVal("intro",r.intro);
+    if(r.fields&&r.fields.length)setVal("fields",r.fields.map(function(f){return f.label;}).join("\n"));
+    if(r.h2)setVal("h2",r.h2);
+    setVal("intro2",r.intro2||"");
+    if(r.bul2.length)setVal("bul2",r.bul2.join("\n"));
+    if(r.h3)setVal("h3",r.h3);
+    if(r.bul3.length)setVal("bul3",r.bul3.join("\n"));
+    if(r.h4)setVal("h4",r.h4);
+    if(r.bul4.length)setVal("bul4",r.bul4.join("\n"));
+    if(r.sig&&r.sig.length)setVal("sig",r.sig.join("\n"));
+    setVal("facName",r.facName||"");
+    setVal("facAddr",r.facAddr||"");
+    var hasFac=(r.facName&&r.facName.length)||(r.facAddr&&r.facAddr.length);
+    document.querySelector('input[name="ctype"][value="'+(hasFac?"facility":"standard")+'"]').checked=true;
+    refreshToggle();
+  }
+
+  $("contractFile").addEventListener("change",function(e){
+    var file=e.target.files&&e.target.files[0];
+    if(!file)return;
+    if(typeof pdfjsLib==="undefined"){setUpload("PDF reader is still loading — try again in a moment.","err");return;}
+    setUpload("Reading "+file.name+"…","busy");
+    var reader=new FileReader();
+    reader.onload=function(){
+      var data=new Uint8Array(reader.result);
+      pdfjsLib.getDocument({data:data}).promise.then(function(pdf){
+        var jobs=[];for(var p=1;p<=pdf.numPages;p++){(function(pn){jobs.push(pdf.getPage(pn).then(function(pg){return pg.getTextContent().then(function(tc){return {pn:pn,lines:itemsToLines(tc.items)};});}));})(p);}
+        return Promise.all([Promise.all(jobs),extractLogoFromPdf(pdf)]);
+      }).then(function(res){
+        var pages=res[0],logo=res[1];
+        pages.sort(function(a,b){return a.pn-b.pn;});
+        var r=parse(pages.map(function(o){return o.lines;}));
+        applyParse(r);
+        if(logo){logoDataUrl=logo;showLogoThumb(logo);}
+        var n=r.bul2.length+r.bul3.length+r.bul4.length;
+        setUpload("Filled in from "+file.name+" ("+n+" bullet points found"+(logo?", logo included":"")+"). Review below, then download.","ok");
+      }).catch(function(err){
+        setUpload("Could not read that PDF: "+err.message,"err");
+      });
+    };
+    reader.onerror=function(){setUpload("Could not open that file.","err");};
+    reader.readAsArrayBuffer(file);
+  });
+
+  /* ===== PDF GENERATION (pdfmake) ===== */
+  function facilityTable(){
+    var specific=ctype()==="facility";
+    var fName=val("facName").trim(),fAddr=val("facAddr").replace(/\s+$/,"");
+    var body=lines(val("fields")).map(function(label){
+      var lab=sub(label),value=" ",low=lab.toLowerCase();
+      if(specific){
+        if(low.indexOf("facility name")===0&&fName)value=fName;
+        else if(low.indexOf("facility address")===0&&fAddr)value=fAddr;
+      }
+      return [{text:lab,bold:true,margin:[0,2,0,2]},{text:value,margin:[0,2,0,2]}];
+    });
+    if(!body.length)return null;
+    return {table:{widths:[150,"*"],body:body},layout:{
+      hLineWidth:function(i,n){return(i===0||i===n.table.body.length)?1:0.5;},
+      vLineWidth:function(i,n){return(i===0||i===n.table.widths.length)?1:0;},
+      hLineColor:function(){return HAIR;},vLineColor:function(){return HAIR;},fillColor:function(){return FILL;},
+      paddingTop:function(){return 7;},paddingBottom:function(){return 7;},paddingLeft:function(){return 12;},paddingRight:function(){return 12;}
+    },margin:[0,4,0,0]};
+  }
+  function bulletList(id){
+    var items=lines(val(id)).map(function(t){return {text:sub(t),margin:[0,3,0,3]};});
+    return items.length?{ul:items,margin:[0,4,0,0]}:null;
+  }
+  function buildHeader(){
+    var fax=val("fax").trim();
+    return function(cp,pc,ps){
+      var st=[];
+      if(logoDataUrl)st.push({image:logoDataUrl,fit:[190,56],alignment:"center",margin:[0,16,0,2]});
+      else st.push({text:" ",fontSize:2,margin:[0,26,0,2]});
+      st.push({text:"Service Agreement",alignment:"center",bold:true,fontSize:16,color:NAVY,margin:[0,2,0,0]});
+      if(fax)st.push({text:"Fax: "+fax,alignment:"center",bold:true,fontSize:9,margin:[0,1,0,0]});
+      st.push({canvas:[{type:"line",x1:60,y1:6,x2:ps.width-60,y2:6,lineWidth:2,lineColor:GOLD}],margin:[0,8,0,0]});
+      return st;
+    };
+  }
+  function buildDoc(){
+    var content=[];
+    content.push({text:sub(val("intro")),margin:[0,4,0,16],lineHeight:1.15});
+    var ft=facilityTable();if(ft)content.push(ft);
+    function section(hId,iId,bId){
+      content.push({text:sub(val(hId)).trim(),style:"h2",pageBreak:"before"});
+      if(iId){var it=sub(val(iId)).trim();if(it)content.push({text:it,margin:[0,2,0,12],lineHeight:1.15});}
+      var bl=bulletList(bId);if(bl)content.push(bl);
+    }
+    section("h2","intro2","bul2");
+    section("h3",null,"bul3");
+    section("h4",null,"bul4");
+    content.push({text:"Signatures",style:"h2",pageBreak:"before"});
+    content.push({text:" ",margin:[0,6,0,0]});
+    var rule=" "+Array(33).join("_");
+    lines(val("sig")).forEach(function(l){content.push({text:sub(l)+rule,margin:[0,0,0,16],fontSize:11});});
+    return {pageSize:"LETTER",pageMargins:[60,140,60,54],header:buildHeader(),
+      footer:function(cp,pc){return {text:"Page "+cp+" of "+pc,alignment:"center",fontSize:8,color:GREY,margin:[0,20,0,0]};},
+      content:content,styles:{h2:{fontSize:13,bold:true,color:NAVY,margin:[0,2,0,10]}},
+      defaultStyle:{fontSize:10,lineHeight:1.1,color:"#26292e"}};
+  }
+  function fileName(){
+    var base=(ctype()==="facility"&&val("facName").trim())?val("facName").trim():(val("org").trim()||"Service_Agreement");
+    return base.replace(/[^a-z0-9]+/gi,"_").replace(/^_+|_+$/g,"")+"_Service_Agreement.pdf";
+  }
+  function guarded(action){
+    if(!pdfReady()){setStatus("PDF engine is still loading — try again in a moment.","err");return;}
+    try{action(pdfMake.createPdf(buildDoc()));}
+    catch(err){setStatus("Couldn't build the PDF: "+err.message,"err");}
+  }
+  $("download").addEventListener("click",function(){guarded(function(pdf){pdf.download(fileName());setStatus("Downloaded "+fileName()+".","ok");});});
+  $("open").addEventListener("click",function(){guarded(function(pdf){pdf.open();setStatus("Opened in a new tab.","ok");});});
+  $("previewBtn").addEventListener("click",function(){guarded(function(pdf){setStatus("Building preview…","busy");pdf.getDataUrl(function(u){$("previewFrame").src=u;$("previewBox").style.display="block";$("previewBtn").textContent="Refresh preview";setStatus("Preview updated.","ok");});});});
+
+  (function waitReady(t){
+    if(pdfReady()){setStatus("Ready. Upload a contract or edit the template, then download.","ok");return;}
+    if(t>60){setStatus("PDF engine didn't load — check your internet connection.","err");return;}
+    setTimeout(function(){waitReady(t+1);},120);
+  })(0);
+})();
+</script>
+</body>
+</html>
